@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-bg text-tx font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3 {
+    @apply font-display;
+  }
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: theme('colors.t3');
+    border-radius: 10px;
+  }
+  body.sidebar-open {
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center gap-2 px-[18px] py-[9px] rounded-r text-[13px] font-medium cursor-pointer border-0 transition-all duration-150 whitespace-nowrap leading-none;
+  }
+  .btn-outline {
+    @apply bg-transparent border border-br2 text-t2 hover:bg-s2 hover:text-tx;
+  }
+  .btn-primary {
+    @apply bg-primary text-black font-semibold hover:bg-primary-dark;
+  }
+  .btn-danger {
+    @apply bg-danger-faint text-danger border border-danger/25 hover:bg-danger/20;
+  }
+  .btn-warn {
+    @apply bg-warn-faint text-warn border border-warn/25;
+  }
+  .btn-sm {
+    @apply px-[13px] py-[6px] text-xs;
+  }
+  .btn-xs {
+    @apply px-[10px] py-[4px] text-[11.5px] rounded-[7px];
+  }
+
+  .card {
+    @apply bg-s1 border border-br rounded-rl p-5;
+  }
+
+  .input {
+    @apply w-full bg-s2 border border-br2 rounded-r px-[14px] py-3 text-tx text-sm outline-none transition-colors duration-150 focus:border-primary;
+  }
+  .input::placeholder {
+    color: theme('colors.t3');
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 text-[11px] font-semibold px-[10px] py-1 rounded-full;
+  }
+  .badge-ok { @apply bg-primary-faint text-primary; }
+  .badge-warn { @apply bg-warn-faint text-warn; }
+  .badge-danger { @apply bg-danger-faint text-danger; }
+  .badge-info { @apply bg-info-faint text-info; }
+}
