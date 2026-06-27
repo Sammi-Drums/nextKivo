@@ -21,6 +21,7 @@ const PAGE_TITLES = {
 function getPageTitle(pathname) {
   if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
   if (pathname.startsWith('/drivers/')) return 'Driver Details';
+  if (pathname.startsWith('/trips/')) return 'Trip Details';
   return 'Dashboard';
 }
 
