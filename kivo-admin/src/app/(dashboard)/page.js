@@ -1,114 +1,167 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import {
-  IconCar,
   IconSteeringWheel,
   IconUsers,
-  IconCoin,
-  IconDownload,
+  IconCar,
+  IconMapPin,
+  IconClock,
   IconPlus,
+  IconDownload,
   IconArrowRight,
+  IconHourglass,
+  IconBan,
 } from '@tabler/icons-react';
 import PageHeader from '@/components/layout/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import Badge from '@/components/ui/Badge';
-import Pill from '@/components/ui/Pill';
 import Avatar from '@/components/ui/Avatar';
 import DataTable from '@/components/ui/DataTable';
-import FilterChips from '@/components/ui/FilterChips';
-import RevenueChart from '@/components/charts/RevenueChart';
-import DriverMap from '@/components/charts/DriverMap';
 import AddDriverModal from '@/components/modals/AddDriverModal';
-import TripDetailModal from '@/components/modals/TripDetailModal';
-import { MOCK_TRIPS, MOCK_REVENUE_7D, MOCK_REVENUE_30D } from '@/data/mock';
 
-const PERIOD_OPTIONS = [
-  { value: '7D', label: '7D' },
-  { value: '30D', label: '30D' },
-  { value: '90D', label: '90D' },
-];
-
-const STATUS_VARIANT = {
-  completed: 'ok',
-  ongoing: 'warn',
-  cancelled: 'danger',
-  waiting: 'info',
-};
+const AVATAR_COLORS = ['primary', 'warn', 'info', 'danger', 'purple'];
 
 export default function DashboardPage() {
-  const [period, setPeriod] = useState('7D');
+  const router = useRouter();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [showAddDriver, setShowAddDriver] = useState(false);
-  const [selectedTrip, setSelectedTrip] = useState(null);
 
-  const chartData = period === '30D' ? MOCK_REVENUE_30D : MOCK_REVENUE_7D;
-  const recentTrips = MOCK_TRIPS.slice(0, 5);
+  const fetchDashboard = async () => {
+    try {
+      const res = await fetch('/api/dashboard');
+      const json = await res.json();
+      setData(json);
+    } catch (err) {
+      console.error('Dashboard fetch failed:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const tripColumns = [
-    { key: 'id', header: 'Trip ID', className: 'font-mono text-xs' },
+  useEffect(() => {
+    fetchDashboard();
+  }, []);
+
+  if (loading) {
+    return <div className="text-center py-20 text-t2">Loading dashboard…</div>;
+  }
+
+  const stats = data?.stats || {};
+  const recentDrivers = data?.recentDrivers || [];
+  const recentTrips = data?.recentTrips || [];
+
+  // Today's date formatted nicely
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const getInitials = (name) => {
+    if (!name) return '??';
+    return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
+  };
+
+  // ── Column config for recent drivers table ──
+  const driverColumns = [
     {
-      key: 'passenger',
-      header: 'Passenger',
+      key: 'full_name',
+      header: 'Driver',
       render: (row) => (
         <div className="flex items-center gap-2">
-          <Avatar initials={row.passengerInitials} color={row.passengerColor} />
-          {row.passenger}
+          <Avatar
+            initials={getInitials(row.full_name)}
+            color={AVATAR_COLORS[row.full_name?.charCodeAt(0) % AVATAR_COLORS.length]}
+          />
+          <div>
+            <div className="font-medium">{row.full_name}</div>
+            <div className="text-[11px] text-t2">{row.city?.city_name || '—'}</div>
+          </div>
         </div>
       ),
     },
     {
-      key: 'driver',
-      header: 'Driver',
-      render: (row) =>
-        row.driver ? (
-          <div className="flex items-center gap-2">
-            <Avatar initials={row.driverInitials} color={row.driverColor} />
-            {row.driver}
-          </div>
-        ) : (
-          <span className="text-t3">—</span>
-        ),
-    },
-    {
-      key: 'vehicleType',
-      header: 'Type',
-      render: (row) => <Pill>{row.vehicleType}</Pill>,
-    },
-    {
-      key: 'route',
-      header: 'Route',
+      key: 'approval_status',
+      header: 'Approval',
       render: (row) => (
-        <span className="font-mono text-xs">
-          {row.pickup} → {row.dropoff}
-        </span>
-      ),
-    },
-    {
-      key: 'fare',
-      header: 'Fare (FCFA)',
-      render: (row) => <b>{row.fare}</b>,
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (row) => (
-        <Badge variant={STATUS_VARIANT[row.status] || 'info'}>
-          {row.status.charAt(0).toUpperCase() + row.status.slice(1)}
+        <Badge variant={
+          row.approval_status === 'approved' ? 'ok' :
+            row.approval_status === 'rejected' ? 'danger' : 'warn'
+        }>
+          {row.approval_status}
         </Badge>
       ),
     },
-    { key: 'time', header: 'Time', className: 'font-mono text-xs' },
+    {
+      key: 'driver_status',
+      header: 'Status',
+      render: (row) => (
+        <Badge variant={row.driver_status === 'active' ? 'ok' : 'danger'}>
+          {row.driver_status}
+        </Badge>
+      ),
+    },
+    {
+      key: 'created_at',
+      header: 'Joined',
+      render: (row) =>
+        new Date(row.created_at).toLocaleDateString('en-US', {
+          day: 'numeric',
+          month: 'short',
+        }),
+    },
+  ];
+
+  // ── Column config for recent trips table ──
+  const tripColumns = [
+    {
+      key: 'trip_code',
+      header: 'Trip',
+      className: 'font-mono text-xs',
+    },
+    {
+      key: 'passenger',
+      header: 'Passenger',
+      render: (row) => row.passenger?.full_name || '—',
+    },
+    {
+      key: 'driver',
+      header: 'Driver',
+      render: (row) => row.driver?.full_name || '—',
+    },
+    {
+      key: 'fare',
+      header: 'Fare',
+      render: (row) => row.fare ? `${Number(row.fare).toLocaleString()} FCFA` : '—',
+    },
+    {
+      key: 'trip_status',
+      header: 'Status',
+      render: (row) => (
+        <Badge variant={
+          row.trip_status === 'completed' ? 'ok' :
+            row.trip_status === 'ongoing' ? 'warn' :
+              row.trip_status === 'cancelled' ? 'danger' : 'info'
+        }>
+          {row.trip_status}
+        </Badge>
+      ),
+    },
   ];
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        subtitle="Thursday, 14 May 2026 · Douala, Cameroon"
+        subtitle={`${today} · Cameroon`}
         actions={
           <>
-            <button className="btn btn-outline">
-              <IconDownload size={16} /> Export Report
+            <button className="btn btn-outline" onClick={fetchDashboard}>
+              <IconDownload size={16} /> Refresh
             </button>
             <button className="btn btn-primary" onClick={() => setShowAddDriver(true)}>
               <IconPlus size={16} /> Add Driver
@@ -117,88 +170,146 @@ export default function DashboardPage() {
         }
       />
 
-      {/* Stat grid */}
+      {/* ── Stat cards — all numbers come from the database ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard
           color="primary"
-          icon={<IconCar size={22} />}
-          value="1,284"
-          label="Total Rides Today"
-          trend="↑ 14% vs yesterday"
+          icon={<IconSteeringWheel size={22} />}
+          value={stats.drivers?.total?.toString() || '0'}
+          label="Total Drivers"
+          trend={`${stats.drivers?.active || 0} active now`}
         />
         <StatCard
           color="warn"
-          icon={<IconSteeringWheel size={22} />}
-          value="347"
-          label="Active Drivers"
-          trend="28 online now"
+          icon={<IconHourglass size={22} />}
+          value={stats.drivers?.pending?.toString() || '0'}
+          label="Pending Approval"
+          trend={stats.drivers?.pending > 0 ? 'Needs review' : 'All clear'}
         />
         <StatCard
           color="info"
           icon={<IconUsers size={22} />}
-          value="8,941"
-          label="Registered Users"
-          trend="↑ 63 new today"
+          value={stats.passengers?.toString() || '0'}
+          label="Passengers"
+          trend="Registered users"
         />
         <StatCard
           color="danger"
-          icon={<IconCoin size={22} />}
-          value="4.2M"
-          label="Revenue (FCFA)"
-          trend="↑ 8.3% this week"
+          icon={<IconCar size={22} />}
+          value={stats.trips?.total?.toString() || '0'}
+          label="Total Trips"
+          trend={`${stats.trips?.completed || 0} completed`}
         />
       </div>
 
-      {/* Chart + map row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        <div className="card">
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <div className="font-semibold">Revenue Overview</div>
-            <FilterChips options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
-          </div>
-          <RevenueChart data={chartData} />
-        </div>
+      {/* ── Secondary stats row ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <MiniStat label="Active Drivers" value={stats.drivers?.active || 0} color="text-primary" />
+        <MiniStat label="Suspended" value={stats.drivers?.suspended || 0} color="text-danger" />
+        <MiniStat label="Ongoing Trips" value={stats.trips?.ongoing || 0} color="text-warn" />
+        <MiniStat label="Operating Cities" value={stats.cities || 0} color="text-info" />
+      </div>
+
+      {/* ── Recent tables ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+        {/* Recent drivers */}
         <div className="card">
           <div className="flex items-center justify-between mb-4">
-            <div className="font-semibold">Live Driver Map</div>
-            <Pill>Douala</Pill>
+            <div className="font-semibold">Recent Drivers</div>
+            <button
+              className="btn btn-outline btn-xs"
+              onClick={() => router.push('/drivers')}
+            >
+              View All <IconArrowRight size={14} />
+            </button>
           </div>
-          <DriverMap />
-          <div className="flex gap-4 mt-3 flex-wrap">
-            <span className="text-xs text-t2">
-              <b className="text-primary">284</b> Online
-            </span>
-            <span className="text-xs text-t2">
-              <b className="text-warn">63</b> On Trip
-            </span>
-            <span className="text-xs text-t2">
-              <b className="text-info">32</b> Idle
-            </span>
+          {recentDrivers.length > 0 ? (
+            <DataTable
+              columns={driverColumns}
+              rows={recentDrivers}
+              onRowClick={(row) => router.push(`/drivers/${row.id}`)}
+            />
+          ) : (
+            <EmptyState
+              icon={<IconSteeringWheel size={24} />}
+              message="No drivers yet"
+              action="Add your first driver to get started"
+            />
+          )}
+        </div>
+
+        {/* Recent trips */}
+        <div className="card">
+          <div className="flex items-center justify-between mb-4">
+            <div className="font-semibold">Recent Trips</div>
+            <button
+              className="btn btn-outline btn-xs"
+              onClick={() => router.push('/trips')}
+            >
+              View All <IconArrowRight size={14} />
+            </button>
           </div>
+          {recentTrips.length > 0 ? (
+            <DataTable columns={tripColumns} rows={recentTrips} />
+          ) : (
+            <EmptyState
+              icon={<IconCar size={24} />}
+              message="No trips yet"
+              action="Trips will appear here once passengers start booking"
+            />
+          )}
         </div>
       </div>
 
-      {/* Recent trips */}
+      {/* ── Platform overview card ── */}
       <div className="card">
-        <div className="flex items-center justify-between mb-4">
-          <div className="font-semibold">Recent Trips</div>
-          <button className="btn btn-outline btn-sm">
-            View All <IconArrowRight size={14} />
-          </button>
+        <h3 className="font-semibold mb-4">Platform Overview</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <OverviewItem label="Drivers" value={stats.drivers?.total || 0} icon={<IconSteeringWheel size={18} />} />
+          <OverviewItem label="Active" value={stats.drivers?.active || 0} icon={<IconCar size={18} />} />
+          <OverviewItem label="Pending" value={stats.drivers?.pending || 0} icon={<IconHourglass size={18} />} />
+          <OverviewItem label="Suspended" value={stats.drivers?.suspended || 0} icon={<IconBan size={18} />} />
+          <OverviewItem label="Passengers" value={stats.passengers || 0} icon={<IconUsers size={18} />} />
+          <OverviewItem label="Cities" value={stats.cities || 0} icon={<IconMapPin size={18} />} />
         </div>
-        <DataTable
-          columns={tripColumns}
-          rows={recentTrips}
-          onRowClick={(row) => setSelectedTrip(row)}
-        />
       </div>
 
-      <AddDriverModal isOpen={showAddDriver} onClose={() => setShowAddDriver(false)} />
-      <TripDetailModal
-        isOpen={!!selectedTrip}
-        onClose={() => setSelectedTrip(null)}
-        trip={selectedTrip}
+      <AddDriverModal
+        isOpen={showAddDriver}
+        onClose={() => setShowAddDriver(false)}
+        onCreated={() => fetchDashboard()}
       />
     </>
+  );
+}
+
+// ── Small helper components ──
+
+function MiniStat({ label, value, color }) {
+  return (
+    <div className="bg-s1 border border-br rounded-r px-4 py-3">
+      <div className={`text-xl font-extrabold ${color}`}>{value}</div>
+      <div className="text-[12px] text-t2 mt-0.5">{label}</div>
+    </div>
+  );
+}
+
+function OverviewItem({ label, value, icon }) {
+  return (
+    <div className="bg-s2 rounded-r p-3 text-center">
+      <div className="text-t3 flex justify-center mb-1">{icon}</div>
+      <div className="text-lg font-extrabold">{value}</div>
+      <div className="text-[11px] text-t2">{label}</div>
+    </div>
+  );
+}
+
+function EmptyState({ icon, message, action }) {
+  return (
+    <div className="text-center py-8">
+      <div className="text-t3 flex justify-center mb-2">{icon}</div>
+      <div className="text-sm font-medium text-t2">{message}</div>
+      <div className="text-xs text-t3 mt-1">{action}</div>
+    </div>
   );
 }
