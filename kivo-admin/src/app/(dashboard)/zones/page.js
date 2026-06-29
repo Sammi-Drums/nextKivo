@@ -1,63 +1,113 @@
 'use client';
 
+import { useState, useEffect, useCallback } from 'react';
+import { IconPlus, IconMapPin, IconRefresh } from '@tabler/icons-react';
+import { createBrowserClient } from '@supabase/ssr';
 import PageHeader from '@/components/layout/PageHeader';
-import { IconPlus, IconMapPin } from '@tabler/icons-react';
-
-const ZONES = [
-  { name: 'Douala Centre', city: 'Douala', drivers: 142, trips: 8420, status: 'active' },
-  { name: 'Bonaberi', city: 'Douala', drivers: 67, trips: 3210, status: 'active' },
-  { name: 'Yaoundé Centre', city: 'Yaoundé', drivers: 89, trips: 5630, status: 'active' },
-  { name: 'Bafoussam Centre', city: 'Bafoussam', drivers: 34, trips: 1840, status: 'active' },
-  { name: 'Garoua Centre', city: 'Garoua', drivers: 18, trips: 920, status: 'inactive' },
-];
+import Badge from '@/components/ui/Badge';
+import Modal from '@/components/ui/Modal';
 
 export default function ZonesPage() {
+  const [zones, setZones] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+
+  const fetchZones = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/zones');
+      const data = await res.json();
+      setZones(data.zones || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchZones(); }, [fetchZones]);
+
   return (
     <>
       <PageHeader
         title="Operating Zones"
-        subtitle="Service areas across Cameroon"
+        subtitle={`${zones.length} zone${zones.length !== 1 ? 's' : ''} configured`}
         actions={
-          <button className="btn btn-primary">
-            <IconPlus size={16} /> Add Zone
-          </button>
+          <div className="flex gap-2">
+            <button className="btn btn-outline" onClick={fetchZones}><IconRefresh size={16} /> Refresh</button>
+            <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
+              <IconPlus size={16} /> Add Zone
+            </button>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {ZONES.map((zone) => (
-          <div key={zone.name} className="card">
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
+      {loading ? (
+        <div className="text-center py-10 text-t2">Loading zones…</div>
+      ) : zones.length === 0 ? (
+        <div className="card text-center py-10 text-t2">No zones yet. Click "Add Zone" to create one.</div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {zones.map((zone) => (
+            <div key={zone.id} className="card">
+              <div className="flex items-start justify-between mb-2">
+                <div className="flex items-center gap-2">
                   <IconMapPin size={16} className="text-primary" />
-                  <h3 className="font-semibold text-base">{zone.name}</h3>
+                  <h3 className="font-semibold">{zone.zone_name}</h3>
                 </div>
-                <div className="text-[12px] text-t2">{zone.city}</div>
+                <Badge variant={zone.status === 'active' ? 'ok' : 'danger'}>{zone.status}</Badge>
               </div>
-              <span
-                className={`text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full ${
-                  zone.status === 'active'
-                    ? 'bg-primary-faint text-primary'
-                    : 'bg-t3/20 text-t3'
-                }`}
-              >
-                {zone.status}
-              </span>
+              <div className="text-[12px] text-t2 ml-6">{zone.city?.city_name || '—'}</div>
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-br">
-              <div>
-                <div className="text-[11px] text-t2 uppercase">Drivers</div>
-                <div className="font-extrabold text-lg">{zone.drivers}</div>
-              </div>
-              <div>
-                <div className="text-[11px] text-t2 uppercase">Trips</div>
-                <div className="font-extrabold text-lg">{zone.trips.toLocaleString()}</div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
+
+      <CreateZoneModal isOpen={showCreate} onClose={() => setShowCreate(false)} onCreated={fetchZones} />
     </>
+  );
+}
+
+function CreateZoneModal({ isOpen, onClose, onCreated }) {
+  const [zoneName, setZoneName] = useState('');
+  const [cityId, setCityId] = useState('');
+  const [cities, setCities] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    supabase.from('cities').select('id, city_name').order('city_name').then(({ data }) => setCities(data || []));
+  }, [isOpen]);
+
+  const handleCreate = async () => {
+    setLoading(true); setError('');
+    try {
+      const res = await fetch('/api/zones', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ zone_name: zoneName, city_id: cityId }) });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error); setLoading(false); return; }
+      onCreated?.(); setZoneName(''); setCityId(''); onClose();
+    } catch (err) { setError(err.message); } finally { setLoading(false); }
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Add Operating Zone" size="sm"
+      footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={handleCreate} disabled={loading}>{loading ? 'Creating…' : 'Create Zone'}</button></>}>
+      {error && <div className="bg-danger-faint text-danger text-sm px-4 py-3 rounded-r mb-4">{error}</div>}
+      <div className="grid gap-4">
+        <div>
+          <label className="block text-[12px] font-semibold uppercase tracking-wider text-t2 mb-1.5">Zone Name <span className="text-danger">*</span></label>
+          <input className="input" placeholder="e.g. Bonaberi" value={zoneName} onChange={(e) => setZoneName(e.target.value)} />
+        </div>
+        <div>
+          <label className="block text-[12px] font-semibold uppercase tracking-wider text-t2 mb-1.5">City <span className="text-danger">*</span></label>
+          <select className="input" value={cityId} onChange={(e) => setCityId(e.target.value)}>
+            <option value="">Select city…</option>
+            {cities.map((c) => <option key={c.id} value={c.id}>{c.city_name}</option>)}
+          </select>
+        </div>
+      </div>
+    </Modal>
   );
 }

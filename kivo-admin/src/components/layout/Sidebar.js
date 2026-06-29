@@ -15,18 +15,18 @@ import {
   IconSettings,
   IconLayoutSidebarLeftCollapse,
   IconLogout,
+  IconShield,
 } from '@tabler/icons-react';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useAuth } from '@/hooks/useAuth';
 
-/** @type {Array<{group: string, items: Array<{href: string, label: string, icon: any, count?: number, dot?: boolean}>}>} */
 const NAV_GROUPS = [
   {
     group: 'Main',
     items: [
-      { href: '/', label: 'Dashboard', icon: IconLayoutDashboard, dot: true },
-      { href: '/trips', label: 'Trips', icon: IconCar, count: 12 },
-      { href: '/users', label: 'Users', icon: IconUsers },
+      { href: '/', label: 'Dashboard', icon: IconLayoutDashboard },
+      { href: '/trips', label: 'Trips', icon: IconCar },
+      { href: '/passengers', label: 'Passengers', icon: IconUsers },
       { href: '/drivers', label: 'Drivers', icon: IconSteeringWheel },
     ],
   },
@@ -35,7 +35,7 @@ const NAV_GROUPS = [
     items: [
       { href: '/revenue', label: 'Revenue', icon: IconChartAreaLine },
       { href: '/transactions', label: 'Transactions', icon: IconReceipt },
-      { href: '/payouts', label: 'Payouts', icon: IconCash, count: 5 },
+      { href: '/payouts', label: 'Payouts', icon: IconCash },
     ],
   },
   {
@@ -43,6 +43,7 @@ const NAV_GROUPS = [
     items: [
       { href: '/zones', label: 'Zones', icon: IconMapPin },
       { href: '/promos', label: 'Promos', icon: IconDiscount },
+      { href: '/team', label: 'Admin Team', icon: IconShield },
       { href: '/settings', label: 'Settings', icon: IconSettings },
     ],
   },
@@ -53,7 +54,6 @@ export default function Sidebar() {
   const { isOpen, isMobile, close, toggle } = useSidebar();
   const { user, logout } = useAuth();
 
-  // Build initials from email (e.g. admin@kivorides.com → AD)
   const email = user?.email || '';
   const initials = email
     .split('@')[0]
@@ -64,7 +64,6 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Mobile backdrop */}
       {isMobile && (
         <div
           className={`fixed inset-0 bg-black/60 z-[170] transition-opacity duration-300 ease-smooth ${
@@ -80,7 +79,6 @@ export default function Sidebar() {
           isOpen ? 'left-0' : 'left-[-228px]'
         }`}
       >
-        {/* Brand */}
         <div className="flex items-center gap-[11px] px-4 pt-[18px] pb-4 border-b border-br flex-shrink-0">
           <div className="w-9 h-9 bg-primary rounded-r flex items-center justify-center font-display font-extrabold text-sm text-black tracking-tight">
             KR
@@ -90,7 +88,6 @@ export default function Sidebar() {
           </div>
         </div>
 
-        {/* Nav */}
         <nav className="flex-1 px-[10px] py-[14px] overflow-y-auto min-h-0">
           {NAV_GROUPS.map((group) => (
             <div key={group.group}>
@@ -113,14 +110,6 @@ export default function Sidebar() {
                   >
                     <Icon size={17} className="flex-shrink-0" />
                     <span className="flex-1 overflow-hidden">{item.label}</span>
-                    {item.count !== undefined && (
-                      <span className="ml-auto bg-danger text-white text-[10px] font-bold rounded-full px-[7px] py-px">
-                        {item.count}
-                      </span>
-                    )}
-                    {item.dot && (
-                      <span className="ml-auto w-1.5 h-1.5 bg-primary rounded-full" />
-                    )}
                   </Link>
                 );
               })}
@@ -128,7 +117,6 @@ export default function Sidebar() {
           ))}
         </nav>
 
-        {/* Footer with admin profile */}
         <div className="border-t border-br p-[10px] pb-3 flex-shrink-0">
           <div className="flex items-center gap-[9px] bg-s2 rounded-r p-[10px] overflow-hidden">
             <div className="w-[34px] h-[34px] rounded-full bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center font-bold text-xs text-black flex-shrink-0">
@@ -150,7 +138,6 @@ export default function Sidebar() {
             Sign Out
           </button>
 
-          {/* Desktop-only collapse button */}
           {!isMobile && (
             <button
               onClick={toggle}

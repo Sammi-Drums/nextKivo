@@ -8,13 +8,14 @@ import { useAuth } from '@/hooks/useAuth';
 const PAGE_TITLES = {
   '/': 'Dashboard',
   '/trips': 'Trips',
-  '/users': 'Users',
+  '/passengers': 'Passengers',
   '/drivers': 'Drivers',
   '/revenue': 'Revenue',
   '/transactions': 'Transactions',
   '/payouts': 'Payouts',
   '/zones': 'Operating Zones',
   '/promos': 'Promotions',
+  '/team': 'Admin Team',
   '/settings': 'Settings',
 };
 
@@ -39,10 +40,7 @@ export default function Topbar() {
     .join('')
     .slice(0, 2) || 'KR';
 
-  // On desktop, topbar shifts based on sidebar visibility.
-  // On mobile, topbar always spans full width.
-  const leftOffset =
-    !isMobile && isOpen ? 'left-[228px]' : 'left-0';
+  const leftOffset = !isMobile && isOpen ? 'left-[228px]' : 'left-0';
 
   return (
     <header

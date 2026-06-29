@@ -1,30 +1,83 @@
 'use client';
 
+import { useState, useEffect, useCallback } from 'react';
+import { IconRefresh, IconDownload } from '@tabler/icons-react';
 import PageHeader from '@/components/layout/PageHeader';
+import FilterChips from '@/components/ui/FilterChips';
 import DataTable from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
-import { IconDownload } from '@tabler/icons-react';
 
-const MOCK_TRANSACTIONS = [
-  { id: 'TX-9921', date: '14 May 2026 14:32', user: 'Armel M.', amount: '1,200 FCFA', type: 'payment', method: 'MTN MoMo', status: 'successful' },
-  { id: 'TX-9920', date: '14 May 2026 14:28', user: 'Nathalie C.', amount: '3,500 FCFA', type: 'payment', method: 'Orange Money', status: 'pending' },
-  { id: 'TX-9919', date: '14 May 2026 14:15', user: 'Jean T.', amount: '500 FCFA', type: 'refund', method: 'Wallet', status: 'failed' },
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'successful', label: 'Successful' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'failed', label: 'Failed' },
 ];
 
 const STATUS_VARIANT = { successful: 'ok', pending: 'warn', failed: 'danger' };
 
 export default function TransactionsPage() {
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState('all');
+
+  const fetchTransactions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/transactions?status=${status}`);
+      const data = await res.json();
+      setTransactions(data.transactions || []);
+    } catch (err) { console.error(err); }
+    finally { setLoading(false); }
+  }, [status]);
+
+  useEffect(() => { fetchTransactions(); }, [fetchTransactions]);
+
+  // Calculate totals
+  const totalAmount = transactions
+    .filter((t) => t.payment_status === 'successful')
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
   const columns = [
-    { key: 'id', header: 'Tx ID', className: 'font-mono text-xs' },
-    { key: 'date', header: 'Date / Time', className: 'font-mono text-xs' },
-    { key: 'user', header: 'User' },
-    { key: 'amount', header: 'Amount', render: (row) => <b>{row.amount}</b> },
-    { key: 'type', header: 'Type', render: (row) => <span className="capitalize">{row.type}</span> },
-    { key: 'method', header: 'Method' },
     {
-      key: 'status',
+      key: 'trip',
+      header: 'Trip',
+      render: (row) => <span className="font-mono text-xs">{row.trip?.trip_code || '—'}</span>,
+    },
+    {
+      key: 'passenger',
+      header: 'Passenger',
+      render: (row) => row.trip?.passenger?.full_name || '—',
+    },
+    {
+      key: 'driver',
+      header: 'Driver',
+      render: (row) => row.trip?.driver?.full_name || '—',
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      render: (row) => <b>{Number(row.amount).toLocaleString()} FCFA</b>,
+    },
+    {
+      key: 'payment_method',
+      header: 'Method',
+      render: (row) => {
+        const labels = { cash: '💵 Cash', mobile_money: '📱 MoMo', card: '💳 Card' };
+        return labels[row.payment_method] || row.payment_method;
+      },
+    },
+    {
+      key: 'payment_status',
       header: 'Status',
-      render: (row) => <Badge variant={STATUS_VARIANT[row.status]}>{row.status}</Badge>,
+      render: (row) => <Badge variant={STATUS_VARIANT[row.payment_status]}>{row.payment_status}</Badge>,
+    },
+    {
+      key: 'paid_at',
+      header: 'Date',
+      render: (row) => row.paid_at
+        ? new Date(row.paid_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : '—',
     },
   ];
 
@@ -32,15 +85,22 @@ export default function TransactionsPage() {
     <>
       <PageHeader
         title="Transactions"
-        subtitle="All payment and refund records"
+        subtitle={`${transactions.length} payment record${transactions.length !== 1 ? 's' : ''} · ${totalAmount.toLocaleString()} FCFA collected`}
         actions={
-          <button className="btn btn-outline">
-            <IconDownload size={16} /> Export
+          <button className="btn btn-outline" onClick={fetchTransactions}>
+            <IconRefresh size={16} /> Refresh
           </button>
         }
       />
+
+      <FilterChips options={STATUS_OPTIONS} value={status} onChange={setStatus} />
+
       <div className="card">
-        <DataTable columns={columns} rows={MOCK_TRANSACTIONS} />
+        {loading ? (
+          <div className="text-center py-10 text-t2">Loading transactions…</div>
+        ) : (
+          <DataTable columns={columns} rows={transactions} emptyText="No transactions yet. Create trips to generate payment records." />
+        )}
       </div>
     </>
   );
